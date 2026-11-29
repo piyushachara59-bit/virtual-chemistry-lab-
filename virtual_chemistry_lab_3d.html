@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Virtual Chemistry Lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101a25;color:#eef5fa;font:15px system-ui,Arial;overflow:hidden}
+header{height:58px;padding:10px 14px;background:#172737;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #314658}
+header b{font-size:17px}header small{color:#9eb3c4}.layout{display:flex;height:calc(100dvh - 58px)}
+#scene{flex:1;min-width:0;position:relative;background:radial-gradient(ellipse at 50% 40%,#324b5a,#142331 70%)}
+#view{width:100%;height:100%;display:block;touch-action:none}
+.hint{position:absolute;left:12px;top:12px;background:#0c1722bb;padding:8px 10px;border-radius:9px;font-size:12px;color:#c7d8e5}
+.panel{width:320px;max-width:43vw;background:#172737;padding:14px;overflow:auto;border-left:1px solid #314658}
+h2{font-size:18px;margin:4px 0 8px}.muted{color:#a8bdcc;font-size:13px;line-height:1.45}
+.step{padding:11px;border:1px solid #3a5266;border-radius:11px;margin:10px 0;background:#203446}
+button{width:100%;border:0;border-radius:10px;padding:12px;margin:5px 0;background:#277c78;color:white;font-weight:650;font-size:14px}
+button.secondary{background:#30485c}button:disabled{opacity:.4}
+.progress{height:6px;background:#34495a;border-radius:9px;overflow:hidden;margin:10px 0}.progress span{display:block;height:100%;width:0;background:#54c5a5}
+#status{background:#0f1c28;border-radius:10px;padding:10px;margin-top:10px;font-size:13px;line-height:1.45;min-height:60px}
+@media(max-width:700px){.layout{flex-direction:column}.panel{width:100%;max-width:none;height:43%;border-left:0;border-top:1px solid #314658;padding:10px}.panel h2{font-size:16px}#scene{height:57%;flex:none}.hint{font-size:11px}}
+</style>
+</head>
+<body>
+<header><div><b>⚗ Virtual Chemistry Lab</b><br><small>Benzoic acid + o-nitroaniline · 3D learning simulation</small></div><small>Touch / drag to rotate</small></header>
+<div class="layout">
+<div id="scene"><canvas id="view"></canvas><div class="hint">Drag to rotate · Pinch / wheel to zoom</div></div>
+<aside class="panel">
+<h2>Separation experiment</h2>
+<div class="muted">Explore the apparatus and observe the separation concept. This is a learning-only simulation, not a real-lab procedure.</div>
+<div class="progress"><span id="bar"></span></div>
+<div class="muted" id="stepno">Stage 1 of 5</div>
+<div class="step"><b id="stepname">Identify the mixture</b><p class="muted" id="stepdesc">The sample contains two different organic compounds.</p></div>
+<button id="next">Start simulation</button>
+<button class="secondary" id="reset">Reset lab</button>
+<div id="status">Ready. Start the simulation to explore the virtual apparatus.</div>
+<div class="step"><b>What you should notice</b><p class="muted">Benzoic acid is acidic (–COOH). o-Nitroaniline contains an amino group (–NH₂) and a nitro group (–NO₂). Their different acid-base behaviour makes separation possible.</p></div>
+<div class="muted">Safety: Do not try this with real chemicals at home. Actual laboratory work requires instructor supervision, PPE and your institution's approved manual.</div>
+</aside></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const canvas=document.querySelector('#view'), host=document.querySelector('#scene');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(host.clientWidth,host.clientHeight);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();scene.background=new THREE.Color('#1b2c3a');
+const camera=new THREE.PerspectiveCamera(38,host.clientWidth/host.clientHeight,.1,100);camera.position.set(6,5,8);
+scene.add(new THREE.HemisphereLight(0xd9efff,0x30404c,2));
+const key=new THREE.DirectionalLight(0xffffff,2.5);key.position.set(4,8,5);key.castShadow=true;scene.add(key);
+const mat=(color,roughness=.45,metalness=0,transparent=false,opacity=1)=>new THREE.MeshStandardMaterial({color,roughness,metalness,transparent,opacity});
+const glass=new THREE.MeshPhysicalMaterial({color:0xb9e6f3,roughness:.08,metalness:0,transparent:true,opacity:.22,transmission:.25,thickness:.3});
+const blue=mat('#4c9fc1',.2), amber=mat('#d8a54c',.25), white=mat('#dbe5e9'), dark=mat('#263947');
+function mesh(geo,m,x,y,z,parent=scene){let o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+function cylinder(rt,rb,h,m,x,y,z,parent=scene,seg=48){return mesh(new THREE.CylinderGeometry(rt,rb,h,seg),m,x,y,z,parent)}
+// bench
+mesh(new THREE.BoxGeometry(10,.35,7),mat('#765c48'),0,-.35,0);
+mesh(new THREE.BoxGeometry(10,.16,7),mat('#a98a6c'),0,-.12,0);
+// beaker with rim and simulated liquid
+const beaker=new THREE.Group();scene.add(beaker);beaker.position.set(-2.1,0,0);
+cylinder(.58,.5,1.25,glass,0,.72,0,beaker);cylinder(.59,.59,.08,glass,0,1.37,0,beaker);
+cylinder(.48,.48,.35,blue,0,.28,0,beaker);cylinder(.49,.49,.035,blue,0,.46,0,beaker);
+for(let i=0;i<4;i++){mesh(new THREE.BoxGeometry(.18,.018,.018),white,-.45,.5+i*.18,.0,beaker)}
+// conical flask
+const flask=new THREE.Group();scene.add(flask);flask.position.set(.25,0,0);
+mesh(new THREE.CylinderGeometry(.13,.13,.35,32),glass,0,1.15,0,flask);
+mesh(new THREE.CylinderGeometry(.48,.15,.78,48),glass,0,.62,0,flask);
+cylinder(.15,.15,.05,glass,0,1.35,0,flask);
+const flaskLiquid=mesh(new THREE.CylinderGeometry(.37,.2,.18,48),blue,0,.42,0,flask);
+// separatory funnel stand/right
+const stand=new THREE.Group();scene.add(stand);stand.position.set(2.2,0,0);
+cylinder(.08,.08,2.4,dark,0,1.2,0,stand);mesh(new THREE.BoxGeometry(1.1,.12,.45),dark,0,.35,0,stand);
+mesh(new THREE.CylinderGeometry(.12,.52,.9,48),glass,0,1.35,0,stand);
+cylinder(.12,.12,.45,glass,0,.68,0,stand);cylinder(.07,.07,.13,dark,0,.42,0,stand);
+const funnelLiquid=mesh(new THREE.CylinderGeometry(.32,.1,.23,48),amber,0,1.35,0,stand);
+const stopcock=mesh(new THREE.BoxGeometry(.34,.06,.07),amber,0,.48,0,stand);
+// bottle props
+function bottle(x,z,color,label){let g=new THREE.Group();scene.add(g);g.position.set(x,0,z);cylinder(.22,.24,.55,glass,0,.36,0,g);cylinder(.12,.12,.18,dark,0,.72,0,g);let liquid=cylinder(.19,.19,.13,mat(color),0,.18,0,g);return g}
+bottle(-3.6,-1.4,'#e1bb54');bottle(-2.8,-1.7,'#77a9d2');bottle(3.4,-1.3,'#88b98c');
+const floor=mesh(new THREE.BoxGeometry(200,.1,200),mat('#172633'),0,-.65,0);
+let targetRot=0,drag=false,lastX=0,lastY=0,rotX=.15,rotY=0,zoom=1;
+canvas.addEventListener('pointerdown',e=>{drag=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener('pointermove',e=>{if(!drag)return;rotY+=(e.clientX-lastX)*.008;rotX+=(e.clientY-lastY)*.006;rotX=Math.max(-.3,Math.min(.8,rotX));lastX=e.clientX;lastY=e.clientY});
+canvas.addEventListener('pointerup',()=>drag=false);canvas.addEventListener('wheel',e=>{zoom=Math.max(.7,Math.min(1.7,zoom+e.deltaY*.001));});
+let touchDist=0;canvas.addEventListener('touchmove',e=>{if(e.touches.length===2){let d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);if(touchDist)zoom=Math.max(.7,Math.min(1.7,zoom+(d-touchDist)*.005));touchDist=d}},{passive:true});canvas.addEventListener('touchend',()=>touchDist=0);
+const rig=new THREE.Group();scene.add(rig); // camera orbital controlled by camera position
+const steps=[
+['Identify the mixture','The sample contains benzoic acid and o-nitroaniline. Look at the sample beaker.','The sample is represented by a mixed suspension.'],
+['Understand the principle','Their different acid-base behaviour allows selective conversion into a water-soluble ionic form.','Concept view: acid-base behaviour is the basis of separation.'],
+['Observe phase separation','In a separatory funnel model, two liquid layers are shown for learning the idea of phase separation.','The layers are a visual teaching model, not measured experimental results.'],
+['Recover the components','The model shows how separate fractions can be collected and identified.','The recovered fractions are represented symbolically.'],
+['Finish and review','You have completed the visual walkthrough. Review the functional groups and separation principle.','Simulation complete. No actual chemical quantities or operating instructions are provided.']
+];let step=0;
+function updateUI(){document.querySelector('#stepno').textContent=`Stage ${step+1} of 5`;document.querySelector('#stepname').textContent=steps[step][0];document.querySelector('#stepdesc').textContent=steps[step][1];document.querySelector('#bar').style.width=((step)/4*100)+'%';document.querySelector('#next').textContent=step===0?'Begin':step===4?'Restart walkthrough':'Next stage';}
+document.querySelector('#next').onclick=()=>{if(step===4){step=0}else step++;if(step===1){flaskLiquid.material=blue;funnelLiquid.material=amber;beaker.children[2].material=amber;}if(step===2){funnelLiquid.scale.y=1.7;funnelLiquid.position.y=1.26;}if(step===3){flaskLiquid.material=amber;funnelLiquid.material=blue;}if(step===4){flaskLiquid.material=white;}document.querySelector('#status').textContent=steps[step][2];updateUI()};
+document.querySelector('#reset').onclick=()=>{step=0;funnelLiquid.scale.y=1;funnelLiquid.position.y=1.35;flaskLiquid.material=blue;funnelLiquid.material=amber;document.querySelector('#status').textContent='Lab reset. Ready to begin.';updateUI()};
+updateUI();
+function animate(){requestAnimationFrame(animate);camera.position.set(Math.sin(rotY)*8/zoom,4.4+rotX*2,Math.cos(rotY)*8/zoom);camera.lookAt(0,.55,0);renderer.render(scene,camera)}animate();
+new ResizeObserver(()=>{renderer.setSize(host.clientWidth,host.clientHeight);camera.aspect=host.clientWidth/host.clientHeight;camera.updateProjectionMatrix()}).observe(host);
+</script></body></html>
